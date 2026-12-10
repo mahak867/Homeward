@@ -246,3 +246,14 @@ def test_family_scope():
     tok, _ = a.login("sunita", "1111")
     u = a.resolve(tok)
     assert a.can_see(u, "P-101") and not a.can_see(u, "P-102")
+
+
+def test_expired_sessions_are_purged_on_next_login():
+    from homeward import auth as auth_mod
+    a = auth_mod.Auth()
+    old, _ = a.login("asha", "1234")
+    assert old in a.sessions
+    a.sessions[old]["expires"] = 0  # expired, never resolved again
+    new, _ = a.login("sunita", "1111")
+    assert old not in a.sessions and new in a.sessions
+    assert a.resolve(old) is None

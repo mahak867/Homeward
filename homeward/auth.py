@@ -68,6 +68,9 @@ class Auth:
                     f[0], f[1] = 0, time.time() + LOCK_S
                 return None, "Wrong name or PIN."
             f[0] = 0
+            now = time.time()
+            for t in [t for t, s in self.sessions.items() if s["expires"] < now]:
+                del self.sessions[t]  # sessions never resolved again would otherwise stay in memory forever
             token = secrets.token_urlsafe(32)
             self.sessions[token] = {"user": u["id"], "expires": time.time() + SESSION_TTL_S, "viewed": set()}
             return token, "ok"
