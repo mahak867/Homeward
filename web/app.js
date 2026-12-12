@@ -9,6 +9,7 @@ let S = null, H = null;
 let sel = store.get("hw.sel", "P-101"), tab = "overview";
 let rangeH = 24, vital = "rr", alertFilter = "open", actTab = "msgs";
 let sound = false, fails = 0, firstLoad = true;
+const chaosPending = {}; // Resilience Lab switches the user just flipped, until the server agrees
 const seenAlerts = new Map(), prevVals = {};
 
 const TIER_TEXT = { STABLE: "Stable", WATCH: "Watch closely", HIGH: "Urgent review", CRITICAL: "Emergency", UNKNOWN: "Status unknown" };
@@ -269,7 +270,14 @@ function renderActivity() {
 
 function renderLab() {
   if ($("#lab").classList.contains("hidden")) return;
-  $$("[data-chaos]").forEach((i) => i.checked = !!S.chaos[i.dataset.chaos]);
+  // Don't let a poll that raced a click flip the switch back: keep the user's
+  // choice until the server state agrees with it.
+  $$("[data-chaos]").forEach((i) => {
+    const want = chaosPending[i.dataset.chaos];
+    const have = !!S.chaos[i.dataset.chaos];
+    if (want === undefined) i.checked = have;
+    else if (want === have) delete chaosPending[i.dataset.chaos];
+  });
   const m = S.metrics;
   const buffered = S.patients.reduce((s, p) => s + ((p.hub && p.hub.buffered) || 0), 0);
   const k = [[m.received, "readings ingested"], [m.duplicates, "duplicates dropped safely"], [m.late, "late readings reconciled"], [buffered, "queued at the edge now"],
@@ -463,7 +471,11 @@ $("#pause").onclick = () => api("/api/sim", { paused: !S.paused }).then(poll1);
 function toggleLab(show) { const el = $("#lab"); show = show ?? el.classList.contains("hidden"); el.classList.toggle("hidden", !show); store.set("hw.lab", show ? "1" : "0"); if (show) { $("#modelcard").dataset.done = ""; renderLab(); } }
 $("#labBtn").onclick = () => toggleLab(); $("#labClose").onclick = () => toggleLab(false);
 if (store.get("hw.lab", "0") === "1") $("#lab").classList.remove("hidden");
-$$("[data-chaos]").forEach((i) => i.onchange = () => api("/api/chaos", { flag: i.dataset.chaos, value: i.checked }).then(poll1));
+$$("[data-chaos]").forEach((i) => i.onchange = () => {
+  const flag = i.dataset.chaos;
+  chaosPending[flag] = i.checked;
+  api("/api/chaos", { flag, value: i.checked }).catch(() => { delete chaosPending[flag]; }).then(poll1);
+});
 $("#deadToggle").onchange = (e) => api("/api/chaos", { flag: "device_dead", value: e.target.checked, patient_id: sel }).then(poll1);
 $("#scnBtn").onclick = () => api("/api/sim", { patient_id: sel, scenario: $("#scnSel").value }).then(() => toast(`Deterioration started for ${patient().name}`));
 $("#artBtn").onclick = () => api("/api/sim", { patient_id: sel, artifact: true }).then(() => toast("Finger sensor displaced for 20 min"));

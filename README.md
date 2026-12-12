@@ -27,6 +27,7 @@ It keeps working when the Wi-Fi, the power, the AI or the bedside hub fails.
 
 Sign in as **Nurse Asha · PIN 1234** (care desk), then press **▶ Guided demo**. Family view: Sunita **1111** · Meena **2222** · Joseph **3333**.
 *Free hosting sleeps when idle, so the first visit may take about a minute to wake up.*
+*These PINs are demo accounts with synthetic patients only. A real deployment issues its own staff credentials; never reuse the demo PINs.*
 
 ![HomeWard dashboard](docs/screenshots/dashboard.png)
 
